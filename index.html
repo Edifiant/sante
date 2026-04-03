@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Suivi des Remboursements</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
+
+  :root {
+    --navy: #1a2340;
+    --navy2: #243060;
+    --green: #2d6a4f;
+    --blue: #1d4e89;
+    --red: #c0392b;
+    --bg: #f0f4ff;
+    --card: #ffffff;
+    --border: #e2e8f8;
+    --text: #1a2340;
+    --sub: #6b7a99;
+    --patrick-bg: #e8f0fe;
+    --patrick-color: #1a56db;
+    --patrick-border: #93b4f8;
+    --simon-bg: #fce8ff;
+    --simon-color: #7e22ce;
+    --simon-border: #d8a8f5;
+    --isabelle-bg: #fef3e8;
+    --isabelle-color: #c2410c;
+    --isabelle-border: #fbb87a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Source Sans 3', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 110px;
+  }
+
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 20px 16px 16px;
+    text-align: center;
+    position: sticky; top: 0; z-index: 10;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  }
+  header h1 { font-family: 'Playfair Display', serif; font-size: 20px; letter-spacing: -0.3px; }
+  header p { font-size: 12px; color: #9dafd8; margin-top: 2px; }
+
+  /* ── ONGLETS MEMBRES ── */
+  .member-tabs {
+    display: flex; gap: 6px;
+    padding: 12px 12px 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .member-tabs::-webkit-scrollbar { display: none; }
+
+  .mtab {
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 20px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: var(--card); color: var(--sub);
+    transition: all 0.2s;
+    font-family: 'Source Sans 3', sans-serif;
+  }
+  .mtab .avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+    background: #e8eeff; color: var(--navy);
+  }
+  .mtab:active { transform: scale(0.97); }
+  .mtab.all.active   { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .mtab.all.active .avatar { background: rgba(255,255,255,0.2); color: #fff; }
+  .mtab.patrick.active { background: var(--patrick-bg); color: var(--patrick-color); border-color: var(--patrick-border); }
+  .mtab.patrick .avatar { background: var(--patrick-bg); color: var(--patrick-color); }
+  .mtab.patrick.active .avatar { background: var(--patrick-color); color: #fff; }
+  .mtab.simon.active { background: var(--simon-bg); color: var(--simon-color); border-color: var(--simon-border); }
+  .mtab.simon .avatar { background: var(--simon-bg); color: var(--simon-color); }
+  .mtab.simon.active .avatar { background: var(--simon-color); color: #fff; }
+  .mtab.isabelle.active { background: var(--isabelle-bg); color: var(--isabelle-color); border-color: var(--isabelle-border); }
+  .mtab.isabelle .avatar { background: var(--isabelle-bg); color: var(--isabelle-color); }
+  .mtab.isabelle.active .avatar { background: var(--isabelle-color); color: #fff; }
+
+  /* ── SUMMARY ── */
+  .summary {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 8px; padding: 10px 12px 0;
+  }
+  .sum-card {
+    background: var(--card); border-radius: 12px;
+    border: 1px solid var(--border);
+    padding: 10px 8px; text-align: center;
+    box-shadow: 0 1px 6px rgba(30,50,120,0.06);
+  }
+  .sum-card .label { font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sum-card .value { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  .sum-card.s-somme .value { color: var(--navy); }
+  .sum-card.s-mgen  .value { color: var(--green); }
+  .sum-card.s-ameli .value { color: var(--blue); }
+
+  .reste {
+    margin: 8px 12px 0;
+    background: #fff8ec; border: 1px solid #e8d8a0;
+    border-radius: 12px; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .reste .label { font-size: 12px; color: #7a6930; font-weight: 600; }
+  .reste .value { font-size: 18px; font-weight: 700; }
+  .reste .value.pos { color: var(--red); }
+  .reste .value.neg { color: var(--green); }
+  .reste .value.zero { color: #888; }
+
+  .alert-pending {
+    margin: 8px 12px 0;
+    background: #fff3e0; border: 1px solid #ffcc80;
+    border-radius: 12px; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .alert-pending:active { background: #ffe0b2; }
+  .alert-pending .label { font-size: 12px; color: #e65100; font-weight: 600; }
+  .alert-pending .count { font-size: 18px; font-weight: 700; color: #d35400; }
+
+  /* ── CONTRÔLES ── */
+  .controls {
+    padding: 10px 12px 0;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .ctrl-left { display: flex; gap: 6px; }
+
+  .filter-btn, .sort-btn, .export-btn {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 7px 12px;
+    font-size: 12px; font-weight: 600; color: var(--navy);
+    cursor: pointer; display: flex; align-items: center; gap: 5px;
+    transition: all 0.15s;
+    font-family: 'Source Sans 3', sans-serif;
+    white-space: nowrap;
+  }
+  .filter-btn.active { background: #fff3e0; border-color: #ffb74d; color: #e65100; }
+  .filter-btn:active, .sort-btn:active, .export-btn:active { transform: scale(0.97); }
+  .export-btn { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .sort-btn .arrow { font-size: 14px; transition: transform 0.2s; }
+  .sort-btn.desc .arrow { transform: rotate(180deg); }
+
+  /* ── FICHES ── */
+  .list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .fiche {
+    background: var(--card); border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px rgba(30,50,120,0.07);
+    overflow: hidden;
+  }
+  .fiche.pending { border-left: 4px solid #ff8f00; }
+
+  .fiche-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    padding: 12px 14px 8px; border-bottom: 1px solid var(--border);
+  }
+  .fiche-header .left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: 1; }
+  .fiche-date { font-size: 13px; color: var(--sub); font-style: italic; }
+
+  .badge { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 600; }
+  .badge-g  { background: #e8f4ef; color: var(--green); }
+  .badge-sp { background: #e8eeff; color: #1a3aad; }
+
+  .badge-member {
+    font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .badge-member .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .badge-member.patrick  { background: var(--patrick-bg);  color: var(--patrick-color); }
+  .badge-member.patrick .dot  { background: var(--patrick-color); }
+  .badge-member.simon    { background: var(--simon-bg);    color: var(--simon-color); }
+  .badge-member.simon .dot    { background: var(--simon-color); }
+  .badge-member.isabelle { background: var(--isabelle-bg); color: var(--isabelle-color); }
+  .badge-member.isabelle .dot { background: var(--isabelle-color); }
+
+  .badge-pending {
+    background: #fff3e0; color: #e65100; border: 1px solid #ffcc80;
+    font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .badge-pending::before {
+    content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #e65100; animation: blink 1.4s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+  .badge-partial-mgen {
+    background: #e8f4ef; color: var(--green); border: 1px dashed var(--green);
+    font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 700;
+  }
+  .badge-partial-ameli {
+    background: #e8eeff; color: #1a3aad; border: 1px dashed #1a3aad;
+    font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 700;
+  }
+
+  .fiche-medecin {
+    font-size: 12px; color: var(--navy); font-weight: 600;
+    width: 100%; margin-top: 4px; display: flex; align-items: center; gap: 4px;
+  }
+
+  .fiche-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .btn-icon {
+    background: none; border: none; cursor: pointer;
+    font-size: 16px; padding: 4px 6px; border-radius: 8px; transition: background 0.15s;
+  }
+  .btn-icon:active { background: #f0f0f0; }
+
+  .fiche-body {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    padding: 10px 14px 12px; gap: 6px 4px;
+  }
+  .fiche-col { text-align: center; }
+  .fiche-col .col-label { font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; }
+  .fiche-col .col-val { font-size: 15px; font-weight: 700; }
+  .fiche-col .col-sub { font-size: 11px; color: #aaa; font-style: italic; margin-top: 1px; }
+  .fiche-col.c-somme .col-val { color: var(--navy); }
+  .fiche-col.c-mgen  .col-val { color: var(--green); }
+  .fiche-col.c-ameli .col-val { color: var(--blue); }
+  .fiche-col.c-mgen.pending  .col-val,
+  .fiche-col.c-ameli.pending .col-val { color: #e65100; }
+  .empty-val { color: #ccc; font-weight: 400; }
+  .pending-val { color: #e65100 !important; font-weight: 700; font-style: italic; font-size: 12px !important; }
+
+  /* ── FAB ── */
+  .fab {
+    position: fixed; bottom: 24px; right: 20px;
+    background: var(--navy); color: #fff; border: none;
+    border-radius: 50px; padding: 14px 22px; font-size: 15px; font-weight: 600;
+    font-family: 'Source Sans 3', sans-serif;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(26,35,64,0.35);
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.2s, transform 0.15s; z-index: 20;
+  }
+  .fab:active { transform: scale(0.96); background: var(--navy2); }
+
+  /* ── MODALS ── */
+  .overlay, .export-overlay {
+    position: fixed; inset: 0; background: rgba(10,15,35,0.55);
+    z-index: 30; display: none; align-items: flex-end;
+  }
+  .overlay.open, .export-overlay.open { display: flex; }
+  .export-overlay { z-index: 40; }
+
+  .modal, .export-modal {
+    background: #fff; border-radius: 20px 20px 0 0;
+    width: 100%; max-height: 92vh; overflow-y: auto;
+    padding: 0 0 32px; animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from{transform:translateY(60px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  .modal-handle { display: flex; justify-content: center; padding: 10px 0 4px; }
+  .modal-handle span { width: 36px; height: 4px; border-radius: 2px; background: #dde3f0; }
+  .modal-title {
+    font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; color: var(--navy);
+    text-align: center; padding: 4px 16px 16px;
+  }
+
+  .form-section { padding: 0 16px; margin-bottom: 12px; }
+  .form-section .section-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--sub); font-weight: 600; margin-bottom: 8px;
+    padding-bottom: 4px; border-bottom: 1px solid var(--border);
+  }
+  .form-row { display: grid; gap: 10px; margin-bottom: 10px; }
+  .form-row.cols2 { grid-template-columns: 1fr 1fr; }
+  .form-row.cols1 { grid-template-columns: 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 12px; color: var(--sub); font-weight: 600; }
+  input.finput, select.finput {
+    border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-size: 15px;
+    font-family: 'Source Sans 3', sans-serif;
+    color: var(--text); background: #fff; outline: none; width: 100%;
+    transition: border 0.15s; -webkit-appearance: none;
+  }
+  input.finput:focus, select.finput:focus { border-color: var(--navy); }
+
+  /* Sélecteur membre formulaire */
+  .member-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .mpick {
+    padding: 10px 6px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--card); cursor: pointer; text-align: center;
+    font-size: 13px; font-weight: 600; font-family: 'Source Sans 3', sans-serif;
+    transition: all 0.15s; color: var(--sub);
+  }
+  .mpick .mav {
+    width: 32px; height: 32px; border-radius: 50%; margin: 0 auto 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; transition: all 0.15s;
+  }
+  .mpick.patrick .mav  { background: var(--patrick-bg);  color: var(--patrick-color); }
+  .mpick.simon .mav    { background: var(--simon-bg);    color: var(--simon-color); }
+  .mpick.isabelle .mav { background: var(--isabelle-bg); color: var(--isabelle-color); }
+  .mpick.patrick.sel  { background: var(--patrick-bg);  border-color: var(--patrick-border);  color: var(--patrick-color); }
+  .mpick.patrick.sel .mav  { background: var(--patrick-color);  color: #fff; }
+  .mpick.simon.sel    { background: var(--simon-bg);    border-color: var(--simon-border);    color: var(--simon-color); }
+  .mpick.simon.sel .mav    { background: var(--simon-color);    color: #fff; }
+  .mpick.isabelle.sel { background: var(--isabelle-bg); border-color: var(--isabelle-border); color: var(--isabelle-color); }
+  .mpick.isabelle.sel .mav { background: var(--isabelle-color); color: #fff; }
+
+  .reimb-block {
+    background: #f8faff; border-radius: 12px; border: 1px solid var(--border);
+    padding: 12px; margin-bottom: 10px;
+  }
+  .reimb-block .rb-title {
+    font-size: 12px; font-weight: 700; margin-bottom: 8px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .reimb-block.mgen  .rb-title { color: var(--green); }
+  .reimb-block.ameli .rb-title { color: var(--blue); }
+
+  .modal-footer { padding: 12px 16px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-confirm {
+    background: var(--green); color: #fff; border: none;
+    border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 600;
+    font-family: 'Source Sans 3', sans-serif; cursor: pointer;
+  }
+  .btn-confirm:active { background: #1e4d38; }
+  .btn-dismiss {
+    background: #f0f4ff; color: var(--navy); border: none;
+    border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 600;
+    font-family: 'Source Sans 3', sans-serif; cursor: pointer;
+  }
+
+  /* Export modal */
+  .export-options { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+  .exp-btn {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; border-radius: 14px;
+    border: 1.5px solid var(--border); background: var(--card);
+    cursor: pointer; transition: all 0.15s;
+    font-family: 'Source Sans 3', sans-serif; text-align: left;
+  }
+  .exp-btn:active { background: #f0f4ff; }
+  .exp-icon { font-size: 24px; flex-shrink: 0; }
+  .exp-title { font-size: 15px; font-weight: 600; color: var(--navy); }
+  .exp-desc  { font-size: 12px; color: var(--sub); margin-top: 1px; }
+
+  .empty-state { text-align: center; padding: 50px 16px; color: var(--sub); font-size: 14px; line-height: 1.5; }
+  .empty-state .icon { font-size: 50px; margin-bottom: 12px; }
+
+  /* ── IMPRESSION ── */
+  @media print {
+    body { padding: 0; background: white !important; }
+    header { position: relative !important; box-shadow: none !important; background: #1a2340 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .member-tabs, .controls, .fab, .overlay, .export-overlay, .fiche-actions { display: none !important; }
+    .alert-pending { display: none !important; }
+    .list { padding: 8px !important; gap: 8px !important; }
+    .fiche { break-inside: avoid; box-shadow: none !important; border: 1px solid #ddd !important; }
+    .fiche.pending { border-left: 4px solid #ff8f00 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .badge-member { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .badge-pending::before { animation: none !important; }
+    .summary { padding: 8px !important; }
+    .reste { margin: 6px 8px 0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Suivi des Remboursements</h1>
+  <p>Famille — Patrick · Simon · Isabelle</p>
+</header>
+
+<div class="member-tabs">
+  <button class="mtab all active" onclick="setMember('all')">
+    <span class="avatar">👪</span>Tous
+  </button>
+  <button class="mtab patrick" onclick="setMember('patrick')">
+    <span class="avatar">PA</span>Patrick
+  </button>
+  <button class="mtab simon" onclick="setMember('simon')">
+    <span class="avatar">SI</span>Simon
+  </button>
+  <button class="mtab isabelle" onclick="setMember('isabelle')">
+    <span class="avatar">IS</span>Isabelle
+  </button>
+</div>
+
+<div id="summary" class="summary"></div>
+<div id="reste-wrap"></div>
+<div id="alert-wrap"></div>
+
+<div class="controls">
+  <div class="ctrl-left">
+    <button class="filter-btn" id="filterBtn" onclick="toggleFilter()">⏳ En attente</button>
+    <button class="sort-btn" id="sortBtn" onclick="toggleSort()">📅 <span class="arrow">▲</span></button>
+  </div>
+  <button class="export-btn" onclick="openExport()">📤 Exporter</button>
+</div>
+
+<div id="list" class="list"></div>
+
+<button class="fab" onclick="openModal()">+ Ajouter</button>
+
+<!-- Modal saisie -->
+<div class="overlay" id="overlay" onclick="closeOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-handle"><span></span></div>
+    <h2 class="modal-title" id="modal-title">Nouvelle dépense</h2>
+
+    <div class="form-section">
+      <div class="section-title">Membre du foyer</div>
+      <div class="member-picker">
+        <button class="mpick patrick sel" onclick="selectMember('patrick')" id="mp-patrick">
+          <div class="mav">PA</div>Patrick
+        </button>
+        <button class="mpick simon" onclick="selectMember('simon')" id="mp-simon">
+          <div class="mav">SI</div>Simon
+        </button>
+        <button class="mpick isabelle" onclick="selectMember('isabelle')" id="mp-isabelle">
+          <div class="mav">IS</div>Isabelle
+        </button>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-title">Informations générales</div>
+      <div class="form-row cols2">
+        <div class="form-group">
+          <label>Date de consultation</label>
+          <input class="finput" type="date" id="f-date">
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select class="finput" id="f-type">
+            <option value="generaliste">Généraliste</option>
+            <option value="specialiste">Spécialiste</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row cols1">
+        <div class="form-group">
+          <label>Nom du médecin</label>
+          <input class="finput" type="text" id="f-medecin" placeholder="ex : Dr. Martin">
+        </div>
+      </div>
+      <div class="form-row cols1">
+        <div class="form-group">
+          <label>Somme payée (€)</label>
+          <input class="finput" type="number" step="0.01" id="f-somme" placeholder="ex : 30">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-title">Remboursements</div>
+      <div class="reimb-block mgen">
+        <div class="rb-title">🟢 Mutuelle</div>
+        <div class="form-row cols2">
+          <div class="form-group"><label>Montant (€)</label><input class="finput" type="number" step="0.01" id="f-mgen-m" placeholder="ex : 9"></div>
+          <div class="form-group"><label>Date remb.</label><input class="finput" type="date" id="f-mgen-d"></div>
+        </div>
+      </div>
+      <div class="reimb-block ameli">
+        <div class="rb-title">🔵 Sécu</div>
+        <div class="form-row cols2">
+          <div class="form-group"><label>Montant (€)</label><input class="finput" type="number" step="0.01" id="f-ameli-m" placeholder="ex : 6"></div>
+          <div class="form-group"><label>Date remb.</label><input class="finput" type="date" id="f-ameli-d"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-dismiss" onclick="closeModal()">Annuler</button>
+      <button class="btn-confirm" onclick="saveRow()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal export -->
+<div class="export-overlay" id="exportOverlay" onclick="closeExportOnOverlay(event)">
+  <div class="export-modal">
+    <div class="modal-handle"><span></span></div>
+    <h2 class="modal-title">Exporter les données</h2>
+    <div class="export-options">
+      <button class="exp-btn" onclick="doPrint()">
+        <span class="exp-icon">🖨️</span>
+        <div><div class="exp-title">Imprimer</div><div class="exp-desc">Impression ou enregistrement en PDF</div></div>
+      </button>
+      <button class="exp-btn" onclick="exportCSV()">
+        <span class="exp-icon">📊</span>
+        <div><div class="exp-title">Exporter en CSV</div><div class="exp-desc">Compatible Excel, Google Sheets, LibreOffice</div></div>
+      </button>
+      <button class="exp-btn" onclick="exportJSON()">
+        <span class="exp-icon">💾</span>
+        <div><div class="exp-title">Exporter en JSON</div><div class="exp-desc">Sauvegarde complète pour réimporter</div></div>
+      </button>
+      <button class="exp-btn" onclick="importJSON()">
+        <span class="exp-icon">📂</span>
+        <div><div class="exp-title">Importer un JSON</div><div class="exp-desc">Restaurer des données précédemment exportées</div></div>
+      </button>
+      <button class="btn-dismiss" style="margin:0 0 4px;border-radius:12px;padding:14px;" onclick="closeExport()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="importInput" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+const MEMBERS = {
+  patrick:  { label:"Patrick",  initials:"PA" },
+  simon:    { label:"Simon",    initials:"SI" },
+  isabelle: { label:"Isabelle", initials:"IS" },
+};
+
+const DEFAULT_ROWS = [
+  { id:1, member:"patrick",  date:"2026-02-06", type:"generaliste", medecin:"Dr. Dupont",  somme:30, mgen_m:"9",   mgen_d:"2026-02-12", ameli_m:"6",   ameli_d:"2026-02-12" },
+  { id:2, member:"patrick",  date:"2026-03-03", type:"generaliste", medecin:"Dr. Martin",  somme:30, mgen_m:"9",   mgen_d:"2026-03-09", ameli_m:"10",  ameli_d:"2026-03-04" },
+  { id:3, member:"simon",    date:"2026-03-11", type:"specialiste", medecin:"Dr. Bernard", somme:50, mgen_m:"",    mgen_d:"",           ameli_m:"",    ameli_d:"" },
+  { id:4, member:"isabelle", date:"2026-03-25", type:"generaliste", medecin:"Dr. Dupont",  somme:30, mgen_m:"9",   mgen_d:"2026-03-28", ameli_m:"",    ameli_d:"" },
+  { id:5, member:"simon",    date:"2026-04-01", type:"generaliste", medecin:"Dr. Leroy",   somme:25, mgen_m:"7.5", mgen_d:"2026-04-02", ameli_m:"10",  ameli_d:"2026-04-02" },
+];
+
+function load() {
+  try { const s = localStorage.getItem("remboursements_v2"); return s ? JSON.parse(s) : DEFAULT_ROWS; } catch(e) { return DEFAULT_ROWS; }
+}
+function save() { try { localStorage.setItem("remboursements_v2", JSON.stringify(rows)); } catch(e) {} }
+function loadPref(k,d) { try { return localStorage.getItem(k)||d; } catch(e) { return d; } }
+function savePref(k,v) { try { localStorage.setItem(k,v); } catch(e) {} }
+
+let rows = load();
+let sortOrder = loadPref("sortOrder","asc");
+let activeMember = "all";
+let showPendingOnly = false;
+let editingId = null;
+let selectedMemberForm = "patrick";
+
+function isPending(r)      { return !r.mgen_m||r.mgen_m===""||!r.ameli_m||r.ameli_m===""; }
+function isMgenPending(r)  { return !r.mgen_m||r.mgen_m===""; }
+function isAmeliPending(r) { return !r.ameli_m||r.ameli_m===""; }
+
+function fmtDate(iso) {
+  if (!iso) return "";
+  const p = iso.split("-");
+  return parseInt(p[2])+"/"+parseInt(p[1]);
+}
+function fmt(v) {
+  const n = parseFloat(v);
+  if (isNaN(n)||v==="") return "";
+  return n.toFixed(2).replace(/\.00$/,"")+" €";
+}
+
+function setMember(m) {
+  activeMember = m;
+  document.querySelectorAll(".mtab").forEach(el => {
+    const match = m==="all" ? el.classList.contains("all") : el.classList.contains(m);
+    el.classList.toggle("active", match);
+  });
+  render();
+}
+
+function selectMember(m) {
+  selectedMemberForm = m;
+  ["patrick","simon","isabelle"].forEach(k => {
+    document.getElementById("mp-"+k).classList.toggle("sel", k===m);
+  });
+}
+
+function toggleSort() {
+  sortOrder = sortOrder==="asc"?"desc":"asc";
+  savePref("sortOrder", sortOrder);
+  document.getElementById("sortBtn").classList.toggle("desc", sortOrder==="desc");
+  render();
+}
+function toggleFilter() {
+  showPendingOnly = !showPendingOnly;
+  document.getElementById("filterBtn").classList.toggle("active", showPendingOnly);
+  render();
+}
+function activatePendingFilter() {
+  if (!showPendingOnly) { showPendingOnly=true; document.getElementById("filterBtn").classList.add("active"); render(); }
+}
+
+function getFiltered() {
+  let r = activeMember==="all" ? rows : rows.filter(r=>r.member===activeMember);
+  if (showPendingOnly) r = r.filter(isPending);
+  return [...r].sort((a,b)=>{
+    const da=new Date(a.date||"1970-01-01"), db=new Date(b.date||"1970-01-01");
+    return sortOrder==="asc"?da-db:db-da;
+  });
+}
+
+function render() {
+  const scope = activeMember==="all" ? rows : rows.filter(r=>r.member===activeMember);
+  const tS = scope.reduce((s,r)=>s+(parseFloat(r.somme)||0),0);
+  const tM = scope.reduce((s,r)=>s+(parseFloat(r.mgen_m)||0),0);
+  const tA = scope.reduce((s,r)=>s+(parseFloat(r.ameli_m)||0),0);
+  const reste = tS-tM-tA;
+
+  document.getElementById("summary").innerHTML = `
+    <div class="sum-card s-somme"><div class="label">Dépensé</div><div class="value">${fmt(tS)||"0 €"}</div></div>
+    <div class="sum-card s-mgen"><div class="label">Mutuelle</div><div class="value">${fmt(tM)||"0 €"}</div></div>
+    <div class="sum-card s-ameli"><div class="label">Sécu</div><div class="value">${fmt(tA)||"0 €"}</div></div>
+  `;
+
+  const rc = reste>0?"pos":reste<0?"neg":"zero";
+  const memberLabel = activeMember!=="all" ? " – "+MEMBERS[activeMember].label : "";
+  document.getElementById("reste-wrap").innerHTML = `
+    <div class="reste">
+      <span class="label">Reste à charge${memberLabel}</span>
+      <span class="value ${rc}">${fmt(Math.abs(reste))||"0 €"}${reste<0?" 🎉":""}</span>
+    </div>
+  `;
+
+  const pendingCount = scope.filter(isPending).length;
+  document.getElementById("alert-wrap").innerHTML = pendingCount>0
+    ? `<div class="alert-pending" onclick="activatePendingFilter()">
+        <span class="label">⏳ Remboursements en attente</span>
+        <span class="count">${pendingCount} fiche${pendingCount>1?"s":""}</span>
+       </div>` : "";
+
+  const filtered = getFiltered();
+  const list = document.getElementById("list");
+
+  if (filtered.length===0) {
+    list.innerHTML = showPendingOnly
+      ? `<div class="empty-state"><div class="icon">✅</div>Aucune dépense en attente.</div>`
+      : `<div class="empty-state"><div class="icon">📋</div>Aucune dépense enregistrée.<br>Appuyez sur <strong>+ Ajouter</strong> pour commencer.</div>`;
+    return;
+  }
+
+  list.innerHTML = "";
+  filtered.forEach(row => {
+    const div = document.createElement("div");
+    const mgPend = isMgenPending(row), amPend = isAmeliPending(row);
+    const fullyPend = mgPend && amPend;
+    div.className = "fiche"+(isPending(row)?" pending":"");
+
+    const m = MEMBERS[row.member]||MEMBERS.patrick;
+    const memberBadge = `<span class="badge-member ${row.member}"><span class="dot"></span>${m.label}</span>`;
+
+    let statusBadge = "";
+    if (fullyPend)     statusBadge = `<span class="badge-pending">Non remboursé</span>`;
+    else if (mgPend)   statusBadge = `<span class="badge-partial-mgen">Mutuelle en attente</span>`;
+    else if (amPend)   statusBadge = `<span class="badge-partial-ameli">Sécu en attente</span>`;
+
+    const mVal = !mgPend
+      ? `<span class="col-val">${row.mgen_m} €</span>${row.mgen_d?`<div class="col-sub">le ${fmtDate(row.mgen_d)}</div>`:""}`
+      : `<span class="pending-val">En attente</span>`;
+    const aVal = !amPend
+      ? `<span class="col-val">${row.ameli_m} €</span>${row.ameli_d?`<div class="col-sub">le ${fmtDate(row.ameli_d)}</div>`:""}`
+      : `<span class="pending-val">En attente</span>`;
+    const sVal = row.somme?`<span class="col-val">${row.somme} €</span>`:`<span class="col-val empty-val">—</span>`;
+    const bType = row.type==="generaliste"
+      ? `<span class="badge badge-g">Généraliste</span>`
+      : `<span class="badge badge-sp">Spécialiste</span>`;
+    const medHtml = row.medecin?`<div class="fiche-medecin">👨‍⚕️ ${row.medecin}</div>`:"";
+
+    div.innerHTML = `
+      <div class="fiche-header">
+        <div class="left">
+          <span class="fiche-date">${fmtDate(row.date)||"—"}</span>
+          ${memberBadge}${bType}${statusBadge}${medHtml}
+        </div>
+        <div class="fiche-actions">
+          <button class="btn-icon" onclick="editRow(${row.id})">✏️</button>
+          <button class="btn-icon" onclick="deleteRow(${row.id})">🗑</button>
+        </div>
+      </div>
+      <div class="fiche-body">
+        <div class="fiche-col c-somme"><div class="col-label">Somme</div>${sVal}</div>
+        <div class="fiche-col c-mgen${mgPend?" pending":""}"><div class="col-label">Mutuelle</div>${mVal}</div>
+        <div class="fiche-col c-ameli${amPend?" pending":""}"><div class="col-label">Sécu</div>${aVal}</div>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// ── MODAL SAISIE ──
+function openModal(prefill) {
+  editingId = prefill?prefill.id:null;
+  document.getElementById("modal-title").textContent = prefill?"Modifier la dépense":"Nouvelle dépense";
+  const m = prefill?.member||(activeMember!=="all"?activeMember:"patrick");
+  selectMember(m);
+  document.getElementById("f-date").value    = prefill?.date    ||"";
+  document.getElementById("f-type").value    = prefill?.type    ||"generaliste";
+  document.getElementById("f-medecin").value = prefill?.medecin ||"";
+  document.getElementById("f-somme").value   = prefill?.somme   ||"";
+  document.getElementById("f-mgen-m").value  = prefill?.mgen_m  ||"";
+  document.getElementById("f-mgen-d").value  = prefill?.mgen_d  ||"";
+  document.getElementById("f-ameli-m").value = prefill?.ameli_m ||"";
+  document.getElementById("f-ameli-d").value = prefill?.ameli_d ||"";
+  document.getElementById("overlay").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+function closeModal() {
+  document.getElementById("overlay").classList.remove("open");
+  document.body.style.overflow=""; editingId=null;
+}
+function closeOnOverlay(e) { if(e.target===document.getElementById("overlay")) closeModal(); }
+
+function saveRow() {
+  const row = {
+    member:  selectedMemberForm,
+    date:    document.getElementById("f-date").value,
+    type:    document.getElementById("f-type").value,
+    medecin: document.getElementById("f-medecin").value,
+    somme:   document.getElementById("f-somme").value,
+    mgen_m:  document.getElementById("f-mgen-m").value,
+    mgen_d:  document.getElementById("f-mgen-d").value,
+    ameli_m: document.getElementById("f-ameli-m").value,
+    ameli_d: document.getElementById("f-ameli-d").value,
+  };
+  if (editingId) rows = rows.map(r=>r.id===editingId?{id:r.id,...row}:r);
+  else rows.push({id:Date.now(),...row});
+  save(); closeModal(); render();
+}
+function editRow(id) { const r=rows.find(r=>r.id===id); if(r) openModal(r); }
+function deleteRow(id) {
+  if(confirm("Supprimer cette dépense ?")) { rows=rows.filter(r=>r.id!==id); save(); render(); }
+}
+
+// ── EXPORT ──
+function openExport() {
+  document.getElementById("exportOverlay").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+function closeExport() {
+  document.getElementById("exportOverlay").classList.remove("open");
+  document.body.style.overflow="";
+}
+function closeExportOnOverlay(e) { if(e.target===document.getElementById("exportOverlay")) closeExport(); }
+
+function doPrint() { closeExport(); setTimeout(()=>window.print(),300); }
+
+function exportCSV() {
+  const scope = activeMember==="all"?rows:rows.filter(r=>r.member===activeMember);
+  const sep = ";";
+  const header = ["Membre","Date","Type","Médecin","Somme (€)","Mutuelle (€)","Date Mutuelle","Sécu (€)","Date Sécu","Reste à charge (€)"];
+  const lines = scope.map(r => {
+    const s=parseFloat(r.somme)||0, m=parseFloat(r.mgen_m)||0, a=parseFloat(r.ameli_m)||0;
+    return [
+      MEMBERS[r.member]?.label||r.member, r.date||"",
+      r.type==="generaliste"?"Généraliste":"Spécialiste",
+      r.medecin||"", s.toFixed(2), m.toFixed(2), r.mgen_d||"",
+      a.toFixed(2), r.ameli_d||"", (s-m-a).toFixed(2)
+    ].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(sep);
+  });
+  const csv = "\uFEFF"+[header.map(h=>`"${h}"`).join(sep),...lines].join("\n");
+  dl(new Blob([csv],{type:"text/csv;charset=utf-8;"}), `remboursements_${activeMember}_${today()}.csv`);
+  closeExport();
+}
+
+function exportJSON() {
+  const scope = activeMember==="all"?rows:rows.filter(r=>r.member===activeMember);
+  dl(new Blob([JSON.stringify(scope,null,2)],{type:"application/json"}), `remboursements_${activeMember}_${today()}.json`);
+  closeExport();
+}
+
+function importJSON() {
+  document.getElementById("importInput").click();
+  closeExport();
+}
+
+function handleImport(e) {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if (!Array.isArray(imported)) throw new Error();
+      if (confirm(`Importer ${imported.length} fiche(s) ? Les données actuelles seront remplacées.`)) {
+        rows = imported; save(); render();
+      }
+    } catch(err) { alert("Fichier JSON invalide."); }
+    e.target.value="";
+  };
+  reader.readAsText(file);
+}
+
+function dl(blob, filename) {
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+}
+function today() { return new Date().toISOString().slice(0,10); }
+
+// Init
+document.getElementById("sortBtn").classList.toggle("desc", sortOrder==="desc");
+render();
+</script>
+</body>
+</html>
